@@ -1,0 +1,1585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>NEAR MISS — M Interactives</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;}
+  body{background:#0A1628;overflow:hidden;font-family:'Arial Black',Arial,sans-serif;touch-action:none;}
+  canvas{display:block;position:fixed;top:0;left:0;}
+  #ui{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:10;}
+
+  /* HUD */
+  #hud{position:absolute;top:0;left:0;width:100%;padding:14px 18px;display:flex;justify-content:space-between;align-items:flex-start;}
+  .hud-left{display:flex;flex-direction:column;gap:2px;}
+  .hud-right{display:flex;flex-direction:column;align-items:flex-end;gap:2px;}
+  .dist-label{font-size:10px;color:rgba(255,255,255,0.5);letter-spacing:2px;}
+  .dist-value{font-size:28px;font-weight:900;color:#fff;line-height:1;text-shadow:0 0 20px rgba(245,166,35,0.6);}
+  .dist-unit{font-size:11px;color:rgba(255,255,255,0.6);font-weight:700;}
+  .best-label{font-size:9px;color:rgba(255,255,255,0.4);letter-spacing:2px;}
+  .best-value{font-size:14px;font-weight:900;color:#F5A623;}
+
+  /* DANGER ZONE */
+  #danger-bar{position:absolute;top:70px;left:50%;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:4px;}
+  #danger-bar.active{display:flex;}
+  .dz-title{font-size:11px;font-weight:900;color:#FF3B30;letter-spacing:3px;animation:pulse-red 0.4s infinite alternate;}
+  .dz-track{width:160px;height:5px;background:rgba(255,59,48,0.2);border-radius:3px;overflow:hidden;}
+  .dz-fill{height:100%;background:#FF3B30;border-radius:3px;transition:width 0.1s linear;box-shadow:0 0 8px #FF3B30;}
+
+  /* NEAR MISS */
+  #near-miss{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:30px;font-weight:900;color:#F5A623;letter-spacing:4px;text-shadow:0 0 30px #F5A623;opacity:0;pointer-events:none;white-space:nowrap;}
+
+  /* STREAK */
+  #streak{position:absolute;top:50%;right:16px;transform:translateY(-50%);display:none;flex-direction:column;align-items:center;}
+  #streak.show{display:flex;}
+  .streak-count{font-size:36px;font-weight:900;color:#F5A623;text-shadow:0 0 20px #F5A623;line-height:1;}
+  .streak-label{font-size:9px;color:rgba(255,255,255,0.6);letter-spacing:2px;}
+
+  /* CITY WAYPOINT BANNER */
+  #waypoint{position:absolute;bottom:110px;left:50%;transform:translateX(-50%);opacity:0;pointer-events:none;text-align:center;white-space:nowrap;}
+  .wp-line1{font-size:11px;color:#F5A623;letter-spacing:4px;font-weight:700;}
+  .wp-line2{font-size:22px;font-weight:900;color:#fff;letter-spacing:2px;text-shadow:0 0 20px rgba(255,255,255,0.5);}
+  .wp-flag{font-size:28px;}
+
+  /* SCREENS */
+  .screen{position:fixed;top:0;left:0;width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:20;pointer-events:all;}
+
+  /* START */
+  #start-screen{background:linear-gradient(180deg,#0A1628 0%,#0D1F3C 100%);}
+  .brand{font-size:11px;letter-spacing:5px;color:#F5A623;margin-bottom:8px;}
+  .game-title{font-size:56px;font-weight:900;color:#fff;line-height:0.9;text-align:center;text-shadow:0 0 40px rgba(245,166,35,0.4);}
+  .game-title span{color:#F5A623;}
+  .game-sub{font-size:13px;letter-spacing:3px;color:rgba(255,255,255,0.4);margin:12px 0 16px;}
+  .jet-canvas-wrap{margin-bottom:16px;width:120px;height:70px;position:relative;}
+  #preview-canvas{width:120px;height:70px;}
+
+  /* JET SELECTOR */
+  .jet-selector{display:flex;gap:10px;margin:0 0 28px;flex-wrap:wrap;justify-content:center;max-width:340px;}
+  .jet-opt{width:52px;height:52px;border-radius:12px;border:2px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.05);cursor:pointer;pointer-events:all;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:18px;position:relative;transition:border-color 0.2s,background 0.2s;}
+  .jet-opt.selected{border-color:#F5A623;background:rgba(245,166,35,0.15);}
+  .jet-opt.locked{opacity:0.35;}
+  .jet-opt .lock-icon{font-size:11px;}
+  .jet-opt .skin-name{font-size:7px;color:rgba(255,255,255,0.5);letter-spacing:1px;margin-top:2px;}
+  .jet-opt .unlock-dist{position:absolute;bottom:-17px;font-size:8px;color:rgba(255,255,255,0.35);white-space:nowrap;}
+
+  .tap-btn{background:#F5A623;color:#0A1628;border:none;padding:18px 48px;font-size:16px;font-weight:900;letter-spacing:3px;border-radius:50px;cursor:pointer;pointer-events:all;box-shadow:0 0 30px rgba(245,166,35,0.5);transition:transform 0.1s;}
+  .tap-btn:active{transform:scale(0.95);}
+  .best-display{margin-top:24px;font-size:13px;color:rgba(255,255,255,0.5);letter-spacing:2px;}
+  .best-display span{color:#F5A623;font-weight:900;}
+
+  /* ACHIEVEMENT POPUP — driven by keyframe, no JS class toggle needed */
+  #achievement{position:fixed;top:90px;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,#1A2744,#0D1F3C);border:1px solid #F5A623;border-radius:16px;padding:14px 24px;display:flex;gap:12px;align-items:center;z-index:30;pointer-events:none;min-width:220px;opacity:0;}
+  .ach-icon{font-size:28px;}
+  .ach-text{display:flex;flex-direction:column;}
+  .ach-label{font-size:9px;color:#F5A623;letter-spacing:3px;font-weight:700;}
+  .ach-name{font-size:14px;color:#fff;font-weight:900;}
+  .ach-sub{font-size:10px;color:rgba(255,255,255,0.5);margin-top:2px;}
+  @keyframes ach-anim{0%{opacity:0;transform:translateX(-50%) translateY(-18px)}12%{opacity:1;transform:translateX(-50%) translateY(0)}80%{opacity:1;transform:translateX(-50%) translateY(0)}100%{opacity:0;transform:translateX(-50%) translateY(-10px)}}
+
+  /* GAME OVER */
+  #over-screen{background:rgba(10,22,40,0.97);backdrop-filter:blur(10px);display:none;flex-direction:column;gap:0;}
+  #over-screen.show{display:flex;}
+  .over-title{font-size:42px;font-weight:900;color:#FF3B30;letter-spacing:3px;text-shadow:0 0 30px rgba(255,59,48,0.5);}
+  .over-dist{font-size:72px;font-weight:900;color:#fff;line-height:1;margin:8px 0 2px;}
+  .over-unit{font-size:14px;color:rgba(255,255,255,0.5);letter-spacing:3px;margin-bottom:6px;}
+  .over-best{font-size:13px;color:#F5A623;letter-spacing:2px;margin-bottom:16px;}
+  .stats-row{display:flex;gap:16px;margin:0 0 16px;}
+  .stat-box{display:flex;flex-direction:column;align-items:center;background:rgba(255,255,255,0.05);border-radius:12px;padding:10px 16px;}
+  .stat-num{font-size:22px;font-weight:900;color:#F5A623;}
+  .stat-label{font-size:9px;color:rgba(255,255,255,0.4);letter-spacing:2px;margin-top:2px;}
+  .achs-section{margin-bottom:16px;display:flex;flex-direction:column;align-items:center;gap:6px;}
+  .achs-title{font-size:9px;color:rgba(255,255,255,0.3);letter-spacing:3px;}
+  .achs-earned{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
+  .ach-badge{background:rgba(245,166,35,0.12);border:1px solid rgba(245,166,35,0.3);border-radius:8px;padding:5px 10px;font-size:11px;color:#F5A623;font-weight:700;}
+  .btn-row{display:flex;gap:12px;}
+  .btn-play{background:#F5A623;color:#0A1628;border:none;padding:16px 40px;font-size:15px;font-weight:900;letter-spacing:3px;border-radius:50px;cursor:pointer;pointer-events:all;box-shadow:0 0 30px rgba(245,166,35,0.4);}
+  .btn-play:active{transform:scale(0.95);}
+
+  /* PAUSE */
+  #pause-btn{position:fixed;top:14px;right:18px;width:32px;height:32px;cursor:pointer;pointer-events:all;z-index:15;display:none;align-items:center;justify-content:center;gap:4px;}
+  #pause-btn.show{display:flex;}
+  .pause-bar{width:4px;height:18px;background:rgba(255,255,255,0.5);border-radius:2px;}
+
+  @keyframes float{0%,100%{transform:translateY(0) rotate(-8deg)}50%{transform:translateY(-12px) rotate(-8deg)}}
+  @keyframes pulse-red{from{opacity:0.7}to{opacity:1}}
+  @keyframes near-miss-anim{0%{opacity:0;transform:translate(-50%,-50%) scale(0.5)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.2)}70%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.05)}}
+  @keyframes crash-shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-10px)}40%{transform:translateX(10px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+  @keyframes wp-anim{0%{opacity:0;transform:translateX(-50%) scale(0.85)}15%{opacity:1;transform:translateX(-50%) scale(1.05)}25%{transform:translateX(-50%) scale(1)}75%{opacity:1;transform:translateX(-50%) scale(1)}100%{opacity:0;transform:translateX(-50%) scale(0.95)}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="ui">
+  <div id="hud" style="display:none">
+    <div class="hud-left">
+      <div class="dist-label">DISTANCE</div>
+      <div><span class="dist-value" id="dist-val">0</span><span class="dist-unit"> m</span></div>
+    </div>
+    <div class="hud-right">
+      <div class="best-label">BEST</div>
+      <div class="best-value" id="best-val">0 m</div>
+    </div>
+  </div>
+  <div id="danger-bar">
+    <div class="dz-title">⚠ DANGER ZONE</div>
+    <div class="dz-track"><div class="dz-fill" id="dz-fill"></div></div>
+  </div>
+  <div id="near-miss">✦ NEAR MISS ✦</div>
+  <div id="streak"><div class="streak-count" id="streak-num">0</div><div class="streak-label">STREAK</div></div>
+  <div id="weather-badge" style="position:absolute;top:70px;right:16px;font-size:11px;font-weight:700;color:rgba(255,255,255,0.55);letter-spacing:1px;display:none;text-align:right;"></div>
+  <div id="waypoint">
+    <div class="wp-flag" id="wp-flag">🇦🇪</div>
+    <div class="wp-line1">NOW ARRIVING</div>
+    <div class="wp-line2" id="wp-name">DUBAI INTERNATIONAL</div>
+  </div>
+</div>
+
+<div id="pause-btn" onclick="togglePause()"><div class="pause-bar"></div><div class="pause-bar"></div></div>
+
+<!-- START SCREEN -->
+<div id="start-screen" class="screen">
+  <div class="brand">M INTERACTIVES</div>
+  <div class="jet-canvas-wrap"><canvas id="preview-canvas" width="240" height="140"></canvas></div>
+  <div class="game-title">NEAR<br><span>MISS</span></div>
+  <div class="game-sub">AVIATION ENDLESS RUNNER</div>
+  <div class="jet-selector" id="jet-selector"></div>
+  <button class="tap-btn" onclick="startGame()">TAP TO FLY</button>
+  <div class="best-display" id="start-best">BEST: <span>0 m</span></div>
+</div>
+
+<!-- GAME OVER -->
+<div id="over-screen" class="screen">
+  <div class="over-title">CRASHED</div>
+  <div class="over-dist" id="over-dist">0</div>
+  <div class="over-unit">METERS</div>
+  <div class="over-best" id="over-best"></div>
+  <div class="stats-row">
+    <div class="stat-box"><div class="stat-num" id="stat-misses">0</div><div class="stat-label">NEAR MISSES</div></div>
+    <div class="stat-box"><div class="stat-num" id="stat-streak">0</div><div class="stat-label">BEST STREAK</div></div>
+    <div class="stat-box"><div class="stat-num" id="stat-dz">0</div><div class="stat-label">DANGER ZONES</div></div>
+  </div>
+  <div class="achs-section" id="achs-section" style="display:none">
+    <div class="achs-title">ACHIEVEMENTS UNLOCKED</div>
+    <div class="achs-earned" id="achs-earned"></div>
+  </div>
+  <div class="btn-row">
+    <button class="btn-play" onclick="restartGame()">▶ RETRY</button>
+    <button class="btn-play" style="background:rgba(255,255,255,0.1);color:#fff;box-shadow:none;" onclick="goHome()">⌂ HOME</button>
+  </div>
+</div>
+
+<!-- ACHIEVEMENT POPUP -->
+<div id="achievement">
+  <div class="ach-icon" id="ach-icon">🏆</div>
+  <div class="ach-text">
+    <div class="ach-label">ACHIEVEMENT UNLOCKED</div>
+    <div class="ach-name" id="ach-name">First Flight</div>
+    <div class="ach-sub" id="ach-sub"></div>
+  </div>
+</div>
+
+<script>
+// ══════ CANVAS ══════
+const canvas=document.getElementById('c');
+const ctx=canvas.getContext('2d');
+let W,H,scale;
+function resize(){W=canvas.width=window.innerWidth;H=canvas.height=window.innerHeight;scale=Math.min(W,H)/400;}
+resize();
+window.addEventListener('resize',()=>{resize();buildJetSelector();drawPreview();});
+
+// ══════ CITY WAYPOINTS (every 1000m) ══════
+const WAYPOINTS=[
+  {dist:1000,  name:'DUBAI INTL',       flag:'🇦🇪'},
+  {dist:2000,  name:'BAHRAIN INTL',     flag:'🇧🇭'},
+  {dist:3000,  name:'DOHA INTL',        flag:'🇶🇦'},
+  {dist:4000,  name:'ABU DHABI INTL',   flag:'🇦🇪'},
+  {dist:5000,  name:'MUSCAT INTL',      flag:'🇴🇲'},
+  {dist:6000,  name:'KUWAIT INTL',      flag:'🇰🇼'},
+  {dist:7000,  name:'RIYADH INTL',      flag:'🇸🇦'},
+  {dist:8000,  name:'JEDDAH INTL',      flag:'🇸🇦'},
+  {dist:9000,  name:'ISTANBUL INTL',    flag:'🇹🇷'},
+  {dist:10000, name:'HEATHROW',         flag:'🇬🇧'},
+  {dist:11000, name:'PARIS CDG',        flag:'🇫🇷'},
+  {dist:12000, name:'AMSTERDAM SCHIPHOL',flag:'🇳🇱'},
+  {dist:13000, name:'FRANKFURT INTL',   flag:'🇩🇪'},
+  {dist:14000, name:'ROME FIUMICINO',   flag:'🇮🇹'},
+  {dist:15000, name:'MADRID BARAJAS',   flag:'🇪🇸'},
+  {dist:16000, name:'ZURICH INTL',      flag:'🇨🇭'},
+  {dist:17000, name:'SINGAPORE CHANGI', flag:'🇸🇬'},
+  {dist:18000, name:'TOKYO NARITA',     flag:'🇯🇵'},
+  {dist:19000, name:'HONG KONG INTL',   flag:'🇭🇰'},
+  {dist:20000, name:'NEW YORK JFK',     flag:'🇺🇸'},
+  {dist:21000, name:'LOS ANGELES INTL', flag:'🇺🇸'},
+  {dist:22000, name:'TORONTO PEARSON',  flag:'🇨🇦'},
+  {dist:23000, name:'SYDNEY KINGSFORD', flag:'🇦🇺'},
+  {dist:24000, name:'JOHANNESBURG INTL',flag:'🇿🇦'},
+  {dist:25000, name:'SPACE STATION ∞',  flag:'🚀'},
+];
+let lastWaypoint=0;
+
+function checkWaypoints(){
+  for(const wp of WAYPOINTS){
+    if(S.dist>=wp.dist && lastWaypoint<wp.dist){
+      lastWaypoint=wp.dist;
+      showWaypoint(wp);
+      break;
+    }
+  }
+}
+
+function showWaypoint(wp){
+  document.getElementById('wp-flag').textContent=wp.flag;
+  document.getElementById('wp-name').textContent=wp.name;
+  const el=document.getElementById('waypoint');
+  el.style.animation='none'; el.offsetHeight;
+  el.style.animation='wp-anim 3.5s ease-out forwards';
+
+  // Check if this city unlocks a city-edition skin
+  const citySkin=JET_SKINS.find(s=>s.unlockCity===wp.name);
+  if(citySkin){
+    const alreadyHave=parseInt(localStorage.getItem('nm_best')||'0')>=citySkin.unlockDist;
+    // unlockDist is 99999 so we gate purely by city — check a separate city unlock store
+    const cityUnlocks=JSON.parse(localStorage.getItem('nm_cityunlocks')||'[]');
+    if(!cityUnlocks.includes(citySkin.id)){
+      cityUnlocks.push(citySkin.id);
+      localStorage.setItem('nm_cityunlocks',JSON.stringify(cityUnlocks));
+      // Queue a special achievement popup for skin unlock
+      achQueue.push({icon:wp.flag, name:citySkin.name+' JET UNLOCKED!', sub:'New city edition skin available!'});
+      buildJetSelector();
+    }
+  }
+}
+
+// ══════ JET SKINS ══════
+// unlockDist = distance milestone | unlockCity = waypoint city id (string) for city editions
+const JET_SKINS=[
+  // ── DISTANCE UNLOCKS ──
+  {id:'classic', name:'CLASSIC',      unlockDist:0,     unlockCity:null, c:{body:'#E8EAF0',bodyDark:'#B0B4C4',stripe:'#F5A623',wing:'#C8CBD8',wingDark:'#9096A8',glass:'#5BC8FF',glassDark:'#2A8FCC',engine:'#7C8494',nacelle:'#5A6070',flame1:'#F5A623',flame2:'#FF4400'}},
+  {id:'stealth', name:'STEALTH',      unlockDist:1000,  unlockCity:null, c:{body:'#1C1C2E',bodyDark:'#0A0A18',stripe:'#7B2FBE',wing:'#16162A',wingDark:'#0A0A18',glass:'#8B5CF6',glassDark:'#5B21B6',engine:'#2D2D44',nacelle:'#1A1A30',flame1:'#9B6FFF',flame2:'#5500CC'}},
+  {id:'gold',    name:'GOLD RUSH',    unlockDist:3000,  unlockCity:null, c:{body:'#FFD700',bodyDark:'#B8960A',stripe:'#FF6B00',wing:'#E6B800',wingDark:'#A07A00',glass:'#FFE066',glassDark:'#CC9900',engine:'#B8860A',nacelle:'#806000',flame1:'#FF8C00',flame2:'#FF2200'}},
+  {id:'fire',    name:'FIREHAWK',     unlockDist:5000,  unlockCity:null, c:{body:'#FF4500',bodyDark:'#8B1A00',stripe:'#FF0000',wing:'#CC3300',wingDark:'#881A00',glass:'#FF8C42',glassDark:'#CC4400',engine:'#882200',nacelle:'#551100',flame1:'#FF6600',flame2:'#FF0000'}},
+  {id:'ice',     name:'ICE FALCON',   unlockDist:7500,  unlockCity:null, c:{body:'#D0EEFF',bodyDark:'#88BBDD',stripe:'#00BFFF',wing:'#A8D8F0',wingDark:'#6699BB',glass:'#B8F0FF',glassDark:'#44AADD',engine:'#7AACCC',nacelle:'#4A7A99',flame1:'#00D4FF',flame2:'#0044FF'}},
+  {id:'phantom', name:'DIAMOND',      unlockDist:10000, unlockCity:null, c:{body:'#E8F0FF',bodyDark:'#9AABCC',stripe:'#60A0FF',wing:'#C8D4EE',wingDark:'#8899BB',glass:'#CCDDFF',glassDark:'#6688DD',engine:'#8899BB',nacelle:'#5566AA',flame1:'#88AAFF',flame2:'#4400FF'}},
+
+  // ── CITY EDITION UNLOCKS (reach the city once to unlock forever) ──
+  // Dubai Edition — desert gold & green, UAE flag colors
+  {id:'dubai',   name:'DUBAI ED.',    unlockDist:99999, unlockCity:'DUBAI INTL',
+    c:{body:'#F4E04D',bodyDark:'#C8A800',stripe:'#009B4E',wing:'#D4B800',wingDark:'#A08800',glass:'#AAFFCC',glassDark:'#007840',engine:'#B89800',nacelle:'#806600',flame1:'#FFD700',flame2:'#FF6600'}},
+  // Bahrain Edition — red & white pearl
+  {id:'bahrain', name:'BAHRAIN ED.',  unlockDist:99999, unlockCity:'BAHRAIN INTL',
+    c:{body:'#F8F8F8',bodyDark:'#D0D0D0',stripe:'#CE1126',wing:'#E0E0E0',wingDark:'#B8B8B8',glass:'#FF8888',glassDark:'#CC0000',engine:'#C0C0C0',nacelle:'#909090',flame1:'#FF2233',flame2:'#880011'}},
+  // Doha Edition — maroon & silver Qatar
+  {id:'doha',    name:'DOHA ED.',     unlockDist:99999, unlockCity:'DOHA INTL',
+    c:{body:'#C0C0D0',bodyDark:'#8888A0',stripe:'#8D1B3D',wing:'#A8A8B8',wingDark:'#707088',glass:'#FF99BB',glassDark:'#8D1B3D',engine:'#909090',nacelle:'#606070',flame1:'#CC2255',flame2:'#660022'}},
+  // London Edition — British Airways navy & red
+  {id:'london',  name:'LONDON ED.',   unlockDist:99999, unlockCity:'HEATHROW',
+    c:{body:'#003087',bodyDark:'#001A55',stripe:'#CF0921',wing:'#002070',wingDark:'#001040',glass:'#6699FF',glassDark:'#0033CC',engine:'#002060',nacelle:'#001030',flame1:'#FF1133',flame2:'#CC0011'}},
+  // Tokyo Edition — white & red rising sun
+  {id:'tokyo',   name:'TOKYO ED.',    unlockDist:99999, unlockCity:'TOKYO NARITA',
+    c:{body:'#FFFFFF',bodyDark:'#D8D8D8',stripe:'#BC002D',wing:'#EEEEEE',wingDark:'#C8C8C8',glass:'#FF6688',glassDark:'#CC0033',engine:'#C8C8C8',nacelle:'#A0A0A0',flame1:'#FF2244',flame2:'#CC0022'}},
+];
+
+let selectedSkinIdx=parseInt(localStorage.getItem('nm_skin')||'0');
+let bestDist=parseInt(localStorage.getItem('nm_best')||'0');
+let unlockedAchs=JSON.parse(localStorage.getItem('nm_achs')||'[]');
+
+// ══════ 3D JET DRAW FUNCTION ══════
+// Draws a fully pseudo-3D private jet with:
+//  - body with top-face highlight (volume illusion)
+//  - wings with thickness top face
+//  - engines with nacelle cylinders and 3D intake rings
+//  - cockpit with glass refraction glint
+//  - tail fin with side depth
+//  - animated flame with inner core
+function drawJet3D(cx,cy,angle,w,h,skin,shadowOnly){
+  const c=skin.c;
+  ctx.save();
+  ctx.translate(cx,cy);
+  ctx.rotate(angle);
+
+  if(shadowOnly){
+    // Drop shadow beneath jet
+    ctx.globalAlpha=0.22;
+    ctx.filter='blur(6px)';
+    ctx.fillStyle='#000';
+    ctx.beginPath();
+    ctx.ellipse(0,h*0.4,w*0.55,h*0.18,0,0,Math.PI*2);
+    ctx.fill();
+    ctx.filter='none';
+    ctx.globalAlpha=1;
+    ctx.restore();
+    return;
+  }
+
+  // ── ENGINE FLAME (drawn first, behind body) ──
+  // Outer flame
+  const flameGrad=ctx.createLinearGradient(-w*0.52,0,-w*0.88,0);
+  flameGrad.addColorStop(0,c.flame1+'EE');
+  flameGrad.addColorStop(0.4,c.flame2+'AA');
+  flameGrad.addColorStop(1,c.flame2+'00');
+  ctx.fillStyle=flameGrad;
+  ctx.beginPath();
+  ctx.moveTo(-w*0.5,-h*0.08);
+  ctx.quadraticCurveTo(-w*0.7,0,-w*0.88,0);
+  ctx.quadraticCurveTo(-w*0.7,0,-w*0.5,h*0.08);
+  ctx.fill();
+  // Inner bright core
+  const coreGrad=ctx.createLinearGradient(-w*0.52,0,-w*0.72,0);
+  coreGrad.addColorStop(0,'rgba(255,255,200,0.9)');
+  coreGrad.addColorStop(1,'rgba(255,255,200,0)');
+  ctx.fillStyle=coreGrad;
+  ctx.beginPath();
+  ctx.moveTo(-w*0.5,-h*0.03);
+  ctx.quadraticCurveTo(-w*0.65,0,-w*0.72,0);
+  ctx.quadraticCurveTo(-w*0.65,0,-w*0.5,h*0.03);
+  ctx.fill();
+
+  // ── WINGS — bottom face (dark underside) ──
+  ctx.fillStyle=c.wingDark;
+  // Lower wing underside (slight offset down = thickness illusion)
+  ctx.beginPath();
+  ctx.moveTo(w*0.06,h*0.24); ctx.lineTo(-w*0.16,h*1.08); ctx.lineTo(-w*0.36,h*1.08); ctx.lineTo(-w*0.21,h*0.24);
+  ctx.fill();
+  // Upper wing underside
+  ctx.beginPath();
+  ctx.moveTo(w*0.06,-h*0.24); ctx.lineTo(-w*0.16,-h*1.08); ctx.lineTo(-w*0.36,-h*1.08); ctx.lineTo(-w*0.21,-h*0.24);
+  ctx.fill();
+
+  // ── WINGS — top face (lighter) ──
+  ctx.fillStyle=c.wing;
+  ctx.beginPath();
+  ctx.moveTo(w*0.06,h*0.2); ctx.lineTo(-w*0.15,h*1.04); ctx.lineTo(-w*0.35,h*1.04); ctx.lineTo(-w*0.2,h*0.2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(w*0.06,-h*0.2); ctx.lineTo(-w*0.15,-h*1.04); ctx.lineTo(-w*0.35,-h*1.04); ctx.lineTo(-w*0.2,-h*0.2);
+  ctx.fill();
+
+  // ── WING EDGE HIGHLIGHT (leading edge bright line) ──
+  ctx.strokeStyle='rgba(255,255,255,0.18)';
+  ctx.lineWidth=1.2;
+  ctx.beginPath(); ctx.moveTo(w*0.06,h*0.2); ctx.lineTo(-w*0.15,h*1.04); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(w*0.06,-h*0.2); ctx.lineTo(-w*0.15,-h*1.04); ctx.stroke();
+
+  // ── WINGLETS ──
+  ctx.fillStyle=c.stripe;
+  ctx.beginPath(); ctx.moveTo(-w*0.15,h*1.04); ctx.lineTo(-w*0.07,h*1.32); ctx.lineTo(-w*0.35,h*1.04); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-w*0.15,-h*1.04); ctx.lineTo(-w*0.07,-h*1.32); ctx.lineTo(-w*0.35,-h*1.04); ctx.fill();
+
+  // ── ENGINES / NACELLES — 3D cylinders ──
+  // Nacelle body (ellipse-extruded look)
+  for(const sign of[1,-1]){
+    const ey=sign*h*0.84;
+    // Nacelle dark body
+    ctx.fillStyle=c.nacelle;
+    ctx.beginPath(); ctx.ellipse(-w*0.04,ey,w*0.115,h*0.13,0,0,Math.PI*2); ctx.fill();
+    // Nacelle top highlight (top-lit volume)
+    const nacGrad=ctx.createLinearGradient(-w*0.14,ey-h*0.13,-w*0.14,ey+h*0.13);
+    nacGrad.addColorStop(0,c.engine+'FF');
+    nacGrad.addColorStop(0.4,c.engine+'CC');
+    nacGrad.addColorStop(1,c.nacelle+'88');
+    ctx.fillStyle=nacGrad;
+    ctx.beginPath(); ctx.ellipse(-w*0.04,ey,w*0.105,h*0.115,0,0,Math.PI*2); ctx.fill();
+    // Intake ring (front opening circle)
+    ctx.strokeStyle='rgba(255,255,255,0.25)'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.ellipse(-w*0.04,ey,w*0.105,h*0.115,0,0,Math.PI*2); ctx.stroke();
+    // Intake dark center
+    ctx.fillStyle='rgba(0,0,0,0.6)';
+    ctx.beginPath(); ctx.ellipse(-w*0.04,ey,w*0.055,h*0.065,0,0,Math.PI*2); ctx.fill();
+  }
+
+  // ── FUSELAGE — bottom dark face (underside illusion) ──
+  ctx.fillStyle=c.bodyDark;
+  ctx.beginPath();
+  ctx.moveTo(w*0.55,h*0.04);
+  ctx.quadraticCurveTo(w*0.38,h*0.32,w*0.08,h*0.32);
+  ctx.lineTo(-w*0.52,h*0.18);
+  ctx.lineTo(-w*0.62,h*0.04);
+  ctx.lineTo(-w*0.52,-h*0.04);
+  ctx.lineTo(w*0.08,-h*0.01);
+  ctx.quadraticCurveTo(w*0.38,h*0.01,w*0.55,h*0.04);
+  ctx.fill();
+
+  // ── FUSELAGE — main top body ──
+  const bodyGrad=ctx.createLinearGradient(0,-h*0.32,0,h*0.15);
+  bodyGrad.addColorStop(0,'rgba(255,255,255,0.35)');
+  bodyGrad.addColorStop(0.3,c.body);
+  bodyGrad.addColorStop(1,c.bodyDark);
+  ctx.fillStyle=bodyGrad;
+  ctx.beginPath();
+  ctx.moveTo(w*0.55,0);
+  ctx.quadraticCurveTo(w*0.4,-h*0.3,w*0.08,-h*0.3);
+  ctx.lineTo(-w*0.52,-h*0.16);
+  ctx.lineTo(-w*0.62,0);
+  ctx.lineTo(-w*0.52,h*0.16);
+  ctx.lineTo(w*0.08,h*0.3);
+  ctx.quadraticCurveTo(w*0.4,h*0.3,w*0.55,0);
+  ctx.fill();
+
+  // ── TOP HIGHLIGHT RIDGE (specular along spine) ──
+  const spineGrad=ctx.createLinearGradient(w*0.5,-h*0.08,-w*0.5,-h*0.02);
+  spineGrad.addColorStop(0,'rgba(255,255,255,0.55)');
+  spineGrad.addColorStop(0.5,'rgba(255,255,255,0.2)');
+  spineGrad.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.strokeStyle=spineGrad;
+  ctx.lineWidth=h*0.08;
+  ctx.lineCap='round';
+  ctx.beginPath();
+  ctx.moveTo(w*0.45,-h*0.06);
+  ctx.quadraticCurveTo(w*0.1,-h*0.12,-w*0.5,-h*0.08);
+  ctx.stroke();
+
+  // ── LIVERY STRIPE ──
+  ctx.fillStyle=c.stripe;
+  ctx.globalAlpha=0.85;
+  ctx.beginPath();
+  ctx.moveTo(w*0.46,-h*0.05); ctx.lineTo(-w*0.52,-h*0.09);
+  ctx.lineTo(-w*0.52,h*0.05); ctx.lineTo(w*0.46,h*0.05);
+  ctx.fill();
+  ctx.globalAlpha=1;
+
+  // ── TAIL FIN — side face ──
+  ctx.fillStyle=c.bodyDark;
+  ctx.beginPath();
+  ctx.moveTo(-w*0.32,-h*0.22); ctx.lineTo(-w*0.28,-h*0.22);
+  ctx.lineTo(-w*0.48,-h*0.75); ctx.lineTo(-w*0.56,-h*0.22);
+  ctx.fill();
+  // Tail fin front face
+  const tailGrad=ctx.createLinearGradient(-w*0.32,-h*0.75,-w*0.32,0);
+  tailGrad.addColorStop(0,'rgba(255,255,255,0.2)');
+  tailGrad.addColorStop(1,'rgba(0,0,0,0.1)');
+  ctx.fillStyle=c.body;
+  ctx.beginPath();
+  ctx.moveTo(-w*0.32,-h*0.2); ctx.lineTo(-w*0.55,-h*0.75); ctx.lineTo(-w*0.59,-h*0.2);
+  ctx.fill();
+  ctx.fillStyle=tailGrad;
+  ctx.beginPath();
+  ctx.moveTo(-w*0.32,-h*0.2); ctx.lineTo(-w*0.55,-h*0.75); ctx.lineTo(-w*0.59,-h*0.2);
+  ctx.fill();
+  // Stripe on tail
+  ctx.fillStyle=c.stripe;
+  ctx.globalAlpha=0.9;
+  ctx.beginPath();
+  ctx.moveTo(-w*0.35,-h*0.22); ctx.lineTo(-w*0.43,-h*0.65); ctx.lineTo(-w*0.59,-h*0.22);
+  ctx.fill();
+  ctx.globalAlpha=1;
+
+  // ── HORIZONTAL STABILIZERS ──
+  ctx.fillStyle=c.wingDark;
+  ctx.beginPath(); ctx.moveTo(-w*0.4,h*0.16); ctx.lineTo(-w*0.56,h*0.52); ctx.lineTo(-w*0.62,h*0.52); ctx.lineTo(-w*0.52,h*0.16); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-w*0.4,-h*0.16); ctx.lineTo(-w*0.56,-h*0.52); ctx.lineTo(-w*0.62,-h*0.52); ctx.lineTo(-w*0.52,-h*0.16); ctx.fill();
+  ctx.fillStyle=c.wing;
+  ctx.beginPath(); ctx.moveTo(-w*0.4,h*0.14); ctx.lineTo(-w*0.55,h*0.49); ctx.lineTo(-w*0.61,h*0.49); ctx.lineTo(-w*0.51,h*0.14); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-w*0.4,-h*0.14); ctx.lineTo(-w*0.55,-h*0.49); ctx.lineTo(-w*0.61,-h*0.49); ctx.lineTo(-w*0.51,-h*0.14); ctx.fill();
+
+  // ── COCKPIT GLASS ──
+  // Glass shell
+  const glassGrad=ctx.createRadialGradient(w*0.28,-h*0.12,0,w*0.28,-h*0.06,h*0.22);
+  glassGrad.addColorStop(0,c.glassDark+'CC');
+  glassGrad.addColorStop(0.6,c.glass+'99');
+  glassGrad.addColorStop(1,c.glassDark+'44');
+  ctx.fillStyle=glassGrad;
+  ctx.beginPath(); ctx.ellipse(w*0.29,-h*0.07,w*0.17,h*0.19,-0.18,0,Math.PI*2); ctx.fill();
+  // Glass glint (specular highlight)
+  ctx.fillStyle='rgba(255,255,255,0.55)';
+  ctx.beginPath(); ctx.ellipse(w*0.31,-h*0.14,w*0.055,h*0.065,-0.3,0,Math.PI*2); ctx.fill();
+  // Second small glint
+  ctx.fillStyle='rgba(255,255,255,0.3)';
+  ctx.beginPath(); ctx.ellipse(w*0.25,-h*0.04,w*0.03,h*0.04,-0.3,0,Math.PI*2); ctx.fill();
+  // Glass edge outline
+  ctx.strokeStyle='rgba(255,255,255,0.2)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.ellipse(w*0.29,-h*0.07,w*0.17,h*0.19,-0.18,0,Math.PI*2); ctx.stroke();
+
+  // ── NOSE TIP ──
+  ctx.fillStyle='rgba(255,255,255,0.15)';
+  ctx.beginPath(); ctx.ellipse(w*0.52,0,w*0.06,h*0.06,0,0,Math.PI*2); ctx.fill();
+
+  ctx.restore();
+}
+
+// ══════ PREVIEW CANVAS (start screen) ══════
+function drawPreview(){
+  const pc=document.getElementById('preview-canvas');
+  const px=pc.getContext('2d');
+  px.clearRect(0,0,240,140);
+  const skin=JET_SKINS[selectedSkinIdx];
+  // Animate a gentle float
+  const t=Date.now()/1000;
+  const fy=70+Math.sin(t*1.5)*8;
+  // Draw shadow
+  px.save(); px.translate(120,fy);
+  px.globalAlpha=0.18; px.filter='blur(4px)'; px.fillStyle='#000';
+  px.beginPath(); px.ellipse(0,35,55,12,0,0,Math.PI*2); px.fill();
+  px.filter='none'; px.globalAlpha=1; px.restore();
+  // Redirect drawJet3D to preview canvas temporarily
+  const _ctx=ctx;
+  // We'll draw directly
+  const save_ctx=ctx;
+  // Use a wrapper
+  drawJet3DOn(px,120,fy,-0.12,78,44,skin);
+  requestAnimationFrame(drawPreview);
+}
+
+// Draw jet on arbitrary context
+function drawJet3DOn(c2d,cx,cy,angle,w,h,skin){
+  const c=skin.c;
+  c2d.save();
+  c2d.translate(cx,cy);
+  c2d.rotate(angle);
+
+  // flame
+  const flameGrad=c2d.createLinearGradient(-w*0.52,0,-w*0.88,0);
+  flameGrad.addColorStop(0,c.flame1+'EE');
+  flameGrad.addColorStop(0.4,c.flame2+'AA');
+  flameGrad.addColorStop(1,c.flame2+'00');
+  c2d.fillStyle=flameGrad;
+  c2d.beginPath();
+  c2d.moveTo(-w*0.5,-h*0.08); c2d.quadraticCurveTo(-w*0.7,0,-w*0.88,0); c2d.quadraticCurveTo(-w*0.7,0,-w*0.5,h*0.08); c2d.fill();
+
+  // wing dark
+  c2d.fillStyle=c.wingDark;
+  c2d.beginPath(); c2d.moveTo(w*0.06,h*0.24); c2d.lineTo(-w*0.16,h*1.08); c2d.lineTo(-w*0.36,h*1.08); c2d.lineTo(-w*0.21,h*0.24); c2d.fill();
+  c2d.beginPath(); c2d.moveTo(w*0.06,-h*0.24); c2d.lineTo(-w*0.16,-h*1.08); c2d.lineTo(-w*0.36,-h*1.08); c2d.lineTo(-w*0.21,-h*0.24); c2d.fill();
+  // wing top
+  c2d.fillStyle=c.wing;
+  c2d.beginPath(); c2d.moveTo(w*0.06,h*0.2); c2d.lineTo(-w*0.15,h*1.04); c2d.lineTo(-w*0.35,h*1.04); c2d.lineTo(-w*0.2,h*0.2); c2d.fill();
+  c2d.beginPath(); c2d.moveTo(w*0.06,-h*0.2); c2d.lineTo(-w*0.15,-h*1.04); c2d.lineTo(-w*0.35,-h*1.04); c2d.lineTo(-w*0.2,-h*0.2); c2d.fill();
+  // winglets
+  c2d.fillStyle=c.stripe;
+  c2d.beginPath(); c2d.moveTo(-w*0.15,h*1.04); c2d.lineTo(-w*0.07,h*1.32); c2d.lineTo(-w*0.35,h*1.04); c2d.fill();
+  c2d.beginPath(); c2d.moveTo(-w*0.15,-h*1.04); c2d.lineTo(-w*0.07,-h*1.32); c2d.lineTo(-w*0.35,-h*1.04); c2d.fill();
+  // engines
+  for(const sign of[1,-1]){
+    const ey=sign*h*0.84;
+    c2d.fillStyle=c.nacelle; c2d.beginPath(); c2d.ellipse(-w*0.04,ey,w*0.115,h*0.13,0,0,Math.PI*2); c2d.fill();
+    const ng=c2d.createLinearGradient(-w*0.14,ey-h*0.13,-w*0.14,ey+h*0.13);
+    ng.addColorStop(0,c.engine+'FF'); ng.addColorStop(0.4,c.engine+'CC'); ng.addColorStop(1,c.nacelle+'88');
+    c2d.fillStyle=ng; c2d.beginPath(); c2d.ellipse(-w*0.04,ey,w*0.105,h*0.115,0,0,Math.PI*2); c2d.fill();
+    c2d.fillStyle='rgba(0,0,0,0.6)'; c2d.beginPath(); c2d.ellipse(-w*0.04,ey,w*0.055,h*0.065,0,0,Math.PI*2); c2d.fill();
+  }
+  // body dark
+  c2d.fillStyle=c.bodyDark;
+  c2d.beginPath(); c2d.moveTo(w*0.55,h*0.04); c2d.quadraticCurveTo(w*0.38,h*0.32,w*0.08,h*0.32); c2d.lineTo(-w*0.52,h*0.18); c2d.lineTo(-w*0.62,h*0.04); c2d.lineTo(-w*0.52,-h*0.04); c2d.lineTo(w*0.08,-h*0.01); c2d.quadraticCurveTo(w*0.38,h*0.01,w*0.55,h*0.04); c2d.fill();
+  // body main
+  const bg2=c2d.createLinearGradient(0,-h*0.32,0,h*0.15);
+  bg2.addColorStop(0,'rgba(255,255,255,0.35)'); bg2.addColorStop(0.3,c.body); bg2.addColorStop(1,c.bodyDark);
+  c2d.fillStyle=bg2;
+  c2d.beginPath(); c2d.moveTo(w*0.55,0); c2d.quadraticCurveTo(w*0.4,-h*0.3,w*0.08,-h*0.3); c2d.lineTo(-w*0.52,-h*0.16); c2d.lineTo(-w*0.62,0); c2d.lineTo(-w*0.52,h*0.16); c2d.lineTo(w*0.08,h*0.3); c2d.quadraticCurveTo(w*0.4,h*0.3,w*0.55,0); c2d.fill();
+  // spine highlight
+  const sg2=c2d.createLinearGradient(w*0.5,-h*0.08,-w*0.5,-h*0.02);
+  sg2.addColorStop(0,'rgba(255,255,255,0.55)'); sg2.addColorStop(0.5,'rgba(255,255,255,0.2)'); sg2.addColorStop(1,'rgba(255,255,255,0)');
+  c2d.strokeStyle=sg2; c2d.lineWidth=h*0.08; c2d.lineCap='round';
+  c2d.beginPath(); c2d.moveTo(w*0.45,-h*0.06); c2d.quadraticCurveTo(w*0.1,-h*0.12,-w*0.5,-h*0.08); c2d.stroke();
+  // stripe
+  c2d.fillStyle=c.stripe; c2d.globalAlpha=0.85;
+  c2d.beginPath(); c2d.moveTo(w*0.46,-h*0.05); c2d.lineTo(-w*0.52,-h*0.09); c2d.lineTo(-w*0.52,h*0.05); c2d.lineTo(w*0.46,h*0.05); c2d.fill();
+  c2d.globalAlpha=1;
+  // tail fin
+  c2d.fillStyle=c.body;
+  c2d.beginPath(); c2d.moveTo(-w*0.32,-h*0.2); c2d.lineTo(-w*0.55,-h*0.75); c2d.lineTo(-w*0.59,-h*0.2); c2d.fill();
+  c2d.fillStyle=c.stripe; c2d.globalAlpha=0.9;
+  c2d.beginPath(); c2d.moveTo(-w*0.35,-h*0.22); c2d.lineTo(-w*0.43,-h*0.65); c2d.lineTo(-w*0.59,-h*0.22); c2d.fill();
+  c2d.globalAlpha=1;
+  // stabilizers
+  c2d.fillStyle=c.wing;
+  c2d.beginPath(); c2d.moveTo(-w*0.4,h*0.14); c2d.lineTo(-w*0.55,h*0.49); c2d.lineTo(-w*0.61,h*0.49); c2d.lineTo(-w*0.51,h*0.14); c2d.fill();
+  c2d.beginPath(); c2d.moveTo(-w*0.4,-h*0.14); c2d.lineTo(-w*0.55,-h*0.49); c2d.lineTo(-w*0.61,-h*0.49); c2d.lineTo(-w*0.51,-h*0.14); c2d.fill();
+  // cockpit
+  const gg=c2d.createRadialGradient(w*0.28,-h*0.12,0,w*0.28,-h*0.06,h*0.22);
+  gg.addColorStop(0,c.glassDark+'CC'); gg.addColorStop(0.6,c.glass+'99'); gg.addColorStop(1,c.glassDark+'44');
+  c2d.fillStyle=gg; c2d.beginPath(); c2d.ellipse(w*0.29,-h*0.07,w*0.17,h*0.19,-0.18,0,Math.PI*2); c2d.fill();
+  c2d.fillStyle='rgba(255,255,255,0.55)'; c2d.beginPath(); c2d.ellipse(w*0.31,-h*0.14,w*0.055,h*0.065,-0.3,0,Math.PI*2); c2d.fill();
+
+  c2d.restore();
+}
+
+// ══════ ACHIEVEMENTS ══════
+const ACHIEVEMENTS=[
+  {id:'100m',  name:'First Flight',      icon:'🛫',dist:100,   sub:'100 meters!'},
+  {id:'500m',  name:'City Cruiser',      icon:'🌆',dist:500,   sub:'500 meters!'},
+  {id:'1km',   name:'Dubai Reached!',    icon:'🇦🇪',dist:1000,  sub:'Stealth jet unlocked!'},
+  {id:'2km',   name:'Bahrain Reached!',  icon:'🇧🇭',dist:2000,  sub:'2,000 meters!'},
+  {id:'3km',   name:'Doha Reached!',     icon:'🇶🇦',dist:3000,  sub:'Gold jet unlocked!'},
+  {id:'5km',   name:'Muscat Reached!',   icon:'🇴🇲',dist:5000,  sub:'Firehawk jet unlocked!'},
+  {id:'7km5',  name:'Riyadh Reached!',   icon:'🇸🇦',dist:7500,  sub:'Ice Falcon unlocked!'},
+  {id:'10km',  name:'Heathrow Reached!', icon:'🇬🇧',dist:10000, sub:'Diamond Phantom unlocked!'},
+  {id:'15km',  name:'Legend of the Sky', icon:'🏆', dist:15000, sub:'15 km — LEGENDARY!'},
+  {id:'25km',  name:'Supersonic God',    icon:'🌟', dist:25000, sub:'25 km — IMPOSSIBLE!'},
+  {id:'nm5',   name:'Daredevil',         icon:'💥', special:'nm5', sub:'5 near misses in a run!'},
+  {id:'dz5',   name:'Danger Addict',     icon:'⚠️', special:'dz5', sub:'Survived 5 danger zones!'},
+];
+
+// ══════ GAME STATE ══════
+const S={
+  running:false,paused:false,dead:false,
+  dist:0,nearMisses:0,bestStreak:0,curStreak:0,dzCount:0,
+  speed:0,time:0,
+  dangerZone:false,dzTimer:0,dzDuration:0,dzCooldown:0,
+  earnedAchs:[],timeOfDay:0,
+};
+const jet={x:0,y:0,vy:0,angle:0,w:0,h:0};
+const bg={stars:[],clouds:[]};
+let buildings=[],buildingTimer=0,particles=[];
+let nearMissTimer=0,achQueue=[],achDisplayTimer=0;
+
+// ══════ WEATHER TYPES ══════
+// 0=Day  1=Sunset  2=Night  3=Snow  4=Rain  5=NorthernLights  6=Storm  7=Fog
+const PALETTES=[
+  {sky1:'#1B6CA8',sky2:'#0A2A4A',ground:'#1A2744',buildFace:'#2A4F7C',buildSide:'#1E3A5F',buildTop:'#0D1F3C'},   // 0 Day
+  {sky1:'#FF6B35',sky2:'#8B1A1A',ground:'#2D1B33',buildFace:'#5C2D3A',buildSide:'#3D1F2A',buildTop:'#1A0D15'},   // 1 Sunset
+  {sky1:'#0A1628',sky2:'#020810',ground:'#0D1A2E',buildFace:'#162B55',buildSide:'#0F2040',buildTop:'#061018'},   // 2 Night
+  {sky1:'#8AAEC8',sky2:'#4A7A9B',ground:'#C8D8E8',buildFace:'#8898A8',buildSide:'#6878A0',buildTop:'#405878'},   // 3 Snow
+  {sky1:'#1A2A3A',sky2:'#0A141E',ground:'#111A22',buildFace:'#1A2A3A',buildSide:'#101820',buildTop:'#080F18'},   // 4 Rain/Storm
+  {sky1:'#020818',sky2:'#010408',ground:'#06121E',buildFace:'#081828',buildSide:'#041018',buildTop:'#020810'},   // 5 Northern Lights
+  {sky1:'#1A1A2A',sky2:'#080810',ground:'#101018',buildFace:'#1A1A2A',buildSide:'#101018',buildTop:'#080808'},   // 6 Thunderstorm
+  {sky1:'#8898A8',sky2:'#5A6A7A',ground:'#788898',buildFace:'#6878A8',buildSide:'#485878',buildTop:'#303848'},   // 7 Fog
+];
+const WEATHER_NAMES=['☀️ CLEAR DAY','🌅 SUNSET','🌙 NIGHT SKY','❄️ SNOWFALL','🌧️ RAINSTORM','🌌 NORTHERN LIGHTS','⛈️ THUNDERSTORM','🌫️ FOG BANK'];
+const TOTAL_WEATHERS=8;
+
+// ══════ WEATHER PARTICLES ══════
+let weatherParts=[];  // rain drops / snowflakes
+let lightningTimer=0, lightningFlash=0;
+let northernPhase=0;
+let fogDensity=0;
+
+function initWeather(){
+  weatherParts=[];
+  lightningTimer=0; lightningFlash=0;
+  northernPhase=Math.random()*Math.PI*2;
+  fogDensity=0;
+
+  const w=S.timeOfDay;
+
+  if(w===3){ // Snow
+    for(let i=0;i<120;i++) weatherParts.push(mkSnow());
+  }
+  if(w===4||w===6){ // Rain / Storm
+    for(let i=0;i<200;i++) weatherParts.push(mkRain());
+  }
+  if(w===7){ // Fog
+    fogDensity=0.55;
+  }
+}
+
+function mkSnow(){
+  return{x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-0.5)*0.6,vy:0.8+Math.random()*1.4,r:1.5+Math.random()*3,wobble:Math.random()*Math.PI*2,type:'snow'};
+}
+function mkRain(){
+  return{x:Math.random()*W,y:Math.random()*H,vy:10+Math.random()*8,len:12+Math.random()*16,type:'rain'};
+}
+
+function updateWeather(dt){
+  const w=S.timeOfDay;
+  if(w===3){
+    weatherParts.forEach(p=>{
+      p.wobble+=0.04; p.x+=p.vx+Math.sin(p.wobble)*0.4;
+      p.y+=p.vy*dt;
+      if(p.y>H+5){p.y=-5;p.x=Math.random()*W;}
+      if(p.x<-5)p.x=W+5; if(p.x>W+5)p.x=-5;
+    });
+  }
+  if(w===4||w===6){
+    weatherParts.forEach(p=>{
+      p.x-=S.speed*0.3*dt; p.y+=p.vy*dt;
+      if(p.y>H){p.y=-10;p.x=Math.random()*W;}
+      if(p.x<0){p.x=W;p.y=Math.random()*H;}
+    });
+    // Lightning for storm
+    if(w===6){
+      lightningTimer-=dt;
+      if(lightningTimer<=0){lightningFlash=8;lightningTimer=80+Math.random()*120;}
+      if(lightningFlash>0)lightningFlash--;
+    }
+  }
+  if(w===5) northernPhase+=0.008*dt;
+}
+
+function drawWeather(){
+  const w=S.timeOfDay;
+
+  // ── NORTHERN LIGHTS ──
+  if(w===5){
+    const bands=[
+      {y:H*0.08,col1:'#00FF88',col2:'#0088FF',amp:60},
+      {y:H*0.18,col1:'#FF00AA',col2:'#8800FF',amp:45},
+      {y:H*0.28,col1:'#00FFCC',col2:'#0044FF',amp:35},
+    ];
+    bands.forEach((b,bi)=>{
+      const phase=northernPhase+bi*1.2;
+      for(let xi=0;xi<W;xi+=4){
+        const yw=b.y+Math.sin(xi*0.012+phase)*b.amp+Math.sin(xi*0.025+phase*1.3)*b.amp*0.4;
+        const ht=30+Math.sin(xi*0.018+phase*0.7)*20;
+        const gr=ctx.createLinearGradient(xi,yw,xi,yw+ht);
+        gr.addColorStop(0,b.col1+'00');
+        gr.addColorStop(0.3,b.col1+'55');
+        gr.addColorStop(0.7,b.col2+'33');
+        gr.addColorStop(1,b.col2+'00');
+        ctx.fillStyle=gr;
+        ctx.fillRect(xi,yw,4,ht);
+      }
+    });
+    // Stars behind lights
+    bg.stars.forEach(st=>{
+      ctx.globalAlpha=st.a*0.6;
+      ctx.fillStyle='#FFF';
+      ctx.beginPath();ctx.arc(st.x,st.y,st.r,0,Math.PI*2);ctx.fill();
+    });
+    ctx.globalAlpha=1;
+  }
+
+  // ── SNOW ──
+  if(w===3){
+    weatherParts.forEach(p=>{
+      ctx.globalAlpha=0.7+Math.random()*0.3;
+      ctx.fillStyle='#fff';
+      ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();
+      // Snowflake cross for larger flakes
+      if(p.r>2.5){
+        ctx.strokeStyle='rgba(255,255,255,0.5)';ctx.lineWidth=0.8;
+        ctx.beginPath();ctx.moveTo(p.x-p.r,p.y);ctx.lineTo(p.x+p.r,p.y);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(p.x,p.y-p.r);ctx.lineTo(p.x,p.y+p.r);ctx.stroke();
+      }
+    });
+    ctx.globalAlpha=1;
+    // Snow on ground
+    const sg=ctx.createLinearGradient(0,H-30*scale,0,H-10*scale);
+    sg.addColorStop(0,'rgba(220,235,255,0.8)');sg.addColorStop(1,'rgba(200,220,240,0.4)');
+    ctx.fillStyle=sg;ctx.fillRect(0,H-30*scale,W,20*scale);
+  }
+
+  // ── RAIN ──
+  if(w===4){
+    ctx.strokeStyle='rgba(160,200,255,0.45)';ctx.lineWidth=1;
+    weatherParts.forEach(p=>{
+      ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-2,p.y+p.len);ctx.stroke();
+    });
+    // Rain on ground puddle shimmer
+    if(S.time%6<3){
+      ctx.fillStyle='rgba(100,160,220,0.06)';ctx.fillRect(0,H-32*scale,W,6*scale);
+    }
+  }
+
+  // ── THUNDERSTORM ──
+  if(w===6){
+    // Heavy rain
+    ctx.strokeStyle='rgba(140,180,220,0.5)';ctx.lineWidth=1.2;
+    weatherParts.forEach(p=>{
+      ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-3,p.y+p.len);ctx.stroke();
+    });
+    // Lightning flash overlay
+    if(lightningFlash>4){
+      ctx.globalAlpha=(lightningFlash/8)*0.35;
+      ctx.fillStyle='#C8DCFF';ctx.fillRect(0,0,W,H);
+      ctx.globalAlpha=1;
+      // Lightning bolt
+      if(lightningFlash===8){
+        const lx=W*0.2+Math.random()*W*0.6;
+        ctx.strokeStyle='rgba(200,220,255,0.95)';ctx.lineWidth=2;
+        ctx.shadowBlur=12;ctx.shadowColor='#88AAFF';
+        ctx.beginPath();ctx.moveTo(lx,0);
+        ctx.lineTo(lx+20,H*0.25);ctx.lineTo(lx-10,H*0.4);
+        ctx.lineTo(lx+30,H*0.65);ctx.stroke();
+        ctx.shadowBlur=0;
+      }
+    }
+    // Dark rain clouds at top
+    ctx.globalAlpha=0.3;
+    bg.clouds.forEach(c=>{
+      ctx.fillStyle='#1A1A2A';
+      ctx.beginPath();ctx.ellipse(c.x,c.y*0.5,c.w*1.3,c.h*0.8,0,0,Math.PI*2);ctx.fill();
+    });
+    ctx.globalAlpha=1;
+  }
+
+  // ── FOG ──
+  if(w===7){
+    // Multiple fog layers at different depths
+    [0.15,0.35,0.55,0.72,0.88].forEach((yp,i)=>{
+      const fogGrad=ctx.createLinearGradient(0,H*yp-30,0,H*yp+40);
+      fogGrad.addColorStop(0,'rgba(180,195,210,0)');
+      fogGrad.addColorStop(0.4,`rgba(180,195,210,${0.06+i*0.04})`);
+      fogGrad.addColorStop(0.6,`rgba(180,195,210,${0.06+i*0.04})`);
+      fogGrad.addColorStop(1,'rgba(180,195,210,0)');
+      ctx.fillStyle=fogGrad;
+      ctx.fillRect(0,H*yp-30,W,70);
+    });
+    // Dense fog ground layer
+    const gfog=ctx.createLinearGradient(0,H*0.7,0,H);
+    gfog.addColorStop(0,'rgba(160,180,200,0)');
+    gfog.addColorStop(1,`rgba(160,180,200,${fogDensity})`);
+    ctx.fillStyle=gfog;ctx.fillRect(0,H*0.7,W,H*0.3);
+    // Rolling fog wisps
+    bg.clouds.forEach((c,i)=>{
+      ctx.globalAlpha=0.12+Math.sin(S.time*0.01+i)*0.05;
+      ctx.fillStyle='#A0B8CC';
+      ctx.beginPath();ctx.ellipse(c.x,H*0.75+i*12,c.w*1.5,c.h*0.6,0,0,Math.PI*2);ctx.fill();
+    });
+    ctx.globalAlpha=1;
+  }
+}
+
+// ══════ INIT ══════
+function initGame(){
+  S.dist=0;S.nearMisses=0;S.bestStreak=0;S.curStreak=0;S.dzCount=0;
+  S.speed=0;S.time=0;S.dead=false;S.paused=false;
+  S.dangerZone=false;S.dzTimer=0;S.dzCooldown=120;
+  S.earnedAchs=[];
+  S.timeOfDay=Math.floor(Math.random()*TOTAL_WEATHERS);
+  jet.w=42*scale;jet.h=24*scale;
+  jet.x=W*0.22;jet.y=H*0.45;jet.vy=0;jet.angle=0;
+  buildings=[];particles=[];buildingTimer=0;
+  nearMissTimer=0;achQueue=[];achDisplayTimer=0;
+  // Reset achievement popup immediately
+  const achEl=document.getElementById('achievement');
+  if(achEl){achEl.style.animation='none';}
+  lastWaypoint=0;
+  bg.stars=[];bg.clouds=[];
+  for(let i=0;i<80;i++) bg.stars.push({x:Math.random()*W,y:Math.random()*H*0.6,r:Math.random()*1.5+0.3,a:Math.random()});
+  for(let i=0;i<6;i++) bg.clouds.push({x:Math.random()*W,y:20+Math.random()*H*0.28,w:80+Math.random()*120,h:25+Math.random()*25,spd:0.3+Math.random()*0.3});
+  initWeather();
+  updateBestUI();
+}
+function updateBestUI(){
+  document.getElementById('best-val').textContent=bestDist+' m';
+  document.getElementById('start-best').innerHTML='BEST: <span>'+bestDist+' m</span>';
+}
+
+// ══════ DIFFICULTY ══════
+function getDiff(){
+  const d=Math.min(S.dist/6000,1);
+  const dzBoost=S.dangerZone?1.2:1;
+  return{
+    speed:(2.8+d*4.2)*dzBoost,
+    buildInterval:Math.floor(lerp(88,52,d)),
+    minGap:lerp(155,88,d)*scale,
+    maxGap:lerp(195,115,d)*scale,
+    gravity:0.38+d*0.12,
+    flapForce:-(8.5+d*1.5),
+  };
+}
+
+// ══════ BUILDINGS ══════
+function spawnBuilding(){
+  const diff=getDiff();
+  const pal=PALETTES[S.timeOfDay];
+  const gap=randBetween(diff.minGap,diff.maxGap);
+  const gapY=randBetween(H*0.18,H*0.72);
+  const bW=(48+Math.random()*36)*scale;
+  const depth=12*scale;
+  const topH=gapY-gap/2;
+  const botH=H-(gapY+gap/2);
+  buildings.push({x:W+bW,bW,depth,topH,botH,gapY,gap,passed:false,nearMissed:false,pal,wins:genWins(bW,topH,gapY+gap/2,botH)});
+}
+function genWins(bW,topH,botY,botH){
+  const arr=[];
+  const cw=10*scale,rh=14*scale;
+  const cols=Math.floor(bW/cw),tRows=Math.floor(topH/rh),bRows=Math.floor(botH/rh);
+  const isNight=S.timeOfDay===2;
+  for(let c=0;c<cols;c++){
+    for(let r=0;r<tRows;r++) arr.push({c,r,section:'top',lit:Math.random()>(isNight?0.3:0.6)});
+    for(let r=0;r<bRows;r++) arr.push({c,r,section:'bot',botY,lit:Math.random()>(isNight?0.3:0.6)});
+  }
+  return arr;
+}
+function drawBuilding(b){
+  const{x,bW,depth,topH,botH,gapY,gap,pal}=b;
+  if(topH>0){
+    ctx.fillStyle=pal.buildSide;
+    ctx.beginPath(); ctx.moveTo(x+bW,0); ctx.lineTo(x+bW+depth,-depth*0.5); ctx.lineTo(x+bW+depth,topH-depth*0.5); ctx.lineTo(x+bW,topH); ctx.fill();
+    ctx.fillStyle=pal.buildTop;
+    ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x+bW,0); ctx.lineTo(x+bW+depth,-depth*0.5); ctx.lineTo(x+depth,-depth*0.5); ctx.fill();
+    ctx.fillStyle=pal.buildFace; ctx.fillRect(x,0,bW,topH);
+    ctx.strokeStyle=pal.buildTop; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(x+bW/2,0); ctx.lineTo(x+bW/2,-9*scale); ctx.stroke();
+    ctx.fillStyle='#FF3B30'; ctx.beginPath(); ctx.arc(x+bW/2,-10*scale,2.5*scale,0,Math.PI*2); ctx.fill();
+  }
+  const by=gapY+gap/2;
+  if(botH>0){
+    ctx.fillStyle=pal.buildSide;
+    ctx.beginPath(); ctx.moveTo(x+bW,by); ctx.lineTo(x+bW+depth,by-depth*0.5); ctx.lineTo(x+bW+depth,by+botH-depth*0.5); ctx.lineTo(x+bW,by+botH); ctx.fill();
+    ctx.fillStyle=pal.buildTop;
+    ctx.beginPath(); ctx.moveTo(x,by); ctx.lineTo(x+bW,by); ctx.lineTo(x+bW+depth,by-depth*0.5); ctx.lineTo(x+depth,by-depth*0.5); ctx.fill();
+    ctx.fillStyle=pal.buildFace; ctx.fillRect(x,by,bW,botH);
+  }
+  drawWins(b);
+}
+function drawWins(b){
+  const{x,bW}=b;
+  const cw=10*scale,rh=14*scale;
+  const cols=Math.max(1,Math.floor(bW/cw));
+  // Weathers where windows should glow warmly: night(2), northern lights(5), rain(4), storm(6), fog(7)
+  const w=S.timeOfDay;
+  const isDark=w===2||w===4||w===5||w===6||w===7;
+  // Northern lights gets a cool blue-green tint on windows
+  const isNorthern=w===5;
+  // Storm gets a cool blue tint
+  const isStorm=w===6;
+  b.wins.forEach(win=>{
+    if(win.c>=cols)return;
+    const wx=x+win.c*cw+cw*0.2;
+    let wy;
+    if(win.section==='top') wy=win.r*rh+rh*0.2; else wy=win.botY+win.r*rh+rh*0.2;
+    if(win.lit){
+      if(isNorthern)      ctx.fillStyle='rgba(120,255,200,0.7)';   // cool green-teal for aurora
+      else if(isStorm)    ctx.fillStyle='rgba(160,200,255,0.65)';  // cold blue for storm
+      else if(isDark)     ctx.fillStyle='rgba(255,220,100,0.78)';  // warm yellow for night/rain/fog
+      else                ctx.fillStyle='rgba(255,255,255,0.18)';  // subtle day windows
+    } else {
+      ctx.fillStyle='rgba(0,0,0,0.25)';
+    }
+    ctx.fillRect(wx,wy,cw*0.6,rh*0.6);
+    // Add a tiny glow around lit windows in dark weathers for extra depth
+    if(win.lit&&isDark){
+      ctx.shadowBlur=4;
+      ctx.shadowColor=isNorthern?'rgba(80,255,160,0.5)':isStorm?'rgba(120,180,255,0.5)':'rgba(255,200,60,0.5)';
+      ctx.fillRect(wx,wy,cw*0.6,rh*0.6);
+      ctx.shadowBlur=0;
+    }
+  });
+}
+
+// ══════ GAME JET DRAW (wrapper) ══════
+function drawJetGame(){
+  const skin=JET_SKINS[selectedSkinIdx];
+  // Shadow first
+  drawJet3D(jet.x,jet.y+jet.h*0.55,0,jet.w,jet.h,skin,true);
+  // Jet
+  drawJet3D(jet.x,jet.y,jet.angle,jet.w,jet.h,skin,false);
+}
+
+// ══════ PARTICLES ══════
+function spawnExplosion(x,y){
+  for(let i=0;i<50;i++){
+    const ang=Math.random()*Math.PI*2,spd=1+Math.random()*8;
+    particles.push({x,y,vx:Math.cos(ang)*spd,vy:Math.sin(ang)*spd-2,life:1,decay:0.016+Math.random()*0.024,r:2+Math.random()*10*scale,color:['#F5A623','#FF3B30','#FF6B35','#FFF','#FFB347'][Math.floor(Math.random()*5)]});
+  }
+  for(let i=0;i<16;i++){
+    particles.push({x,y,isDebris:true,vx:(Math.random()-0.5)*10,vy:-2-Math.random()*6,life:1,decay:0.013,r:3+Math.random()*8,color:JET_SKINS[selectedSkinIdx].c.body,rot:Math.random()*Math.PI*2,rotSpd:(Math.random()-0.5)*0.25});
+  }
+}
+function spawnNMParticles(x,y){
+  for(let i=0;i<20;i++){
+    const ang=Math.random()*Math.PI*2;
+    particles.push({x,y,vx:Math.cos(ang)*(1.5+Math.random()*4),vy:Math.sin(ang)*(1.5+Math.random()*4),life:1,decay:0.04,r:2+Math.random()*5,color:'#F5A623'});
+  }
+}
+function updateParticles(){
+  particles=particles.filter(p=>p.life>0);
+  particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=0.15;p.life-=p.decay;if(p.rot!==undefined)p.rot+=p.rotSpd;});
+}
+function drawParticles(){
+  particles.forEach(p=>{
+    ctx.globalAlpha=Math.max(0,p.life);
+    ctx.fillStyle=p.color;
+    if(p.isDebris){ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot||0);ctx.fillRect(-p.r/2,-p.r/2,p.r,p.r);ctx.restore();}
+    else{ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();}
+  });
+  ctx.globalAlpha=1;
+}
+
+// ══════ BACKGROUND ══════
+function drawBackground(){
+  const pal=PALETTES[S.timeOfDay];
+  const gr=ctx.createLinearGradient(0,0,0,H);
+  gr.addColorStop(0,pal.sky1);gr.addColorStop(1,pal.sky2);
+  ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
+
+  // Night — stars + moon
+  if(S.timeOfDay===2||S.timeOfDay===5){
+    bg.stars.forEach(st=>{ctx.globalAlpha=st.a*(0.5+0.5*Math.sin(S.time*0.02+st.r));ctx.fillStyle='#FFF';ctx.beginPath();ctx.arc(st.x,st.y,st.r,0,Math.PI*2);ctx.fill();});
+    ctx.globalAlpha=1;
+    if(S.timeOfDay===2){
+      ctx.fillStyle='#FFF9E6';ctx.beginPath();ctx.arc(W*0.8,H*0.12,22,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle=pal.sky1;ctx.beginPath();ctx.arc(W*0.8+8,H*0.12-4,18,0,Math.PI*2);ctx.fill();
+    }
+  }
+  // Sunset glow
+  if(S.timeOfDay===1){
+    const sg=ctx.createRadialGradient(W*0.75,H*0.4,0,W*0.75,H*0.4,W*0.4);
+    sg.addColorStop(0,'rgba(255,150,0,0.3)');sg.addColorStop(1,'rgba(255,60,0,0)');
+    ctx.fillStyle=sg;ctx.fillRect(0,0,W,H);
+  }
+  // Snow — overcast white-grey clouds
+  if(S.timeOfDay===3){
+    ctx.globalAlpha=0.5;
+    bg.clouds.forEach(c=>{
+      ctx.fillStyle='#C8D8E8';
+      ctx.beginPath();ctx.ellipse(c.x,c.y,c.w*1.2,c.h*0.7,0,0,Math.PI*2);ctx.fill();
+      c.x-=c.spd*(S.speed*0.15+0.3);
+      if(c.x+c.w*1.2<0)c.x=W+c.w;
+    });
+    ctx.globalAlpha=1;
+  }
+  // Normal clouds (day/sunset)
+  if(S.timeOfDay===0||S.timeOfDay===1){
+    ctx.globalAlpha=0.28;
+    bg.clouds.forEach(c=>{
+      ctx.fillStyle=S.timeOfDay===1?'#FF9060':'#fff';
+      ctx.beginPath();ctx.ellipse(c.x,c.y,c.w,c.h*0.5,0,0,Math.PI*2);ctx.fill();
+      c.x-=c.spd*(S.speed*0.3+0.5);
+      if(c.x+c.w<0){c.x=W+c.w;c.y=20+Math.random()*H*0.28;}
+    });
+    ctx.globalAlpha=1;
+  }
+
+  // Draw all weather effects here (northern lights, rain, snow, fog, lightning)
+  drawWeather();
+
+  // Danger zone red tint
+  if(S.dangerZone){const t=Math.sin(S.time*0.08)*0.025+0.04;ctx.fillStyle=`rgba(255,59,48,${t})`;ctx.fillRect(0,0,W,H);}
+}
+
+function drawGround(){
+  const pal=PALETTES[S.timeOfDay];
+  const isSnow=S.timeOfDay===3;
+  const isFog=S.timeOfDay===7;
+  ctx.fillStyle=isSnow?'#C8D8E8':pal.ground;ctx.fillRect(0,H-30*scale,W,30*scale);
+  ctx.fillStyle='#050D1A';ctx.fillRect(0,H-4*scale,W,4*scale);
+  if(!isSnow){
+    ctx.strokeStyle='rgba(255,255,255,0.06)';ctx.lineWidth=2;
+    ctx.setLineDash([20,20]);ctx.beginPath();ctx.moveTo(0,H-17*scale);ctx.lineTo(W,H-17*scale);ctx.stroke();ctx.setLineDash([]);
+  }
+}
+
+// ══════ DANGER ZONE ══════
+function startDZ(){S.dangerZone=true;S.dzCount++;S.dzDuration=200+Math.random()*80;S.dzTimer=S.dzDuration;S.dzCooldown=280+Math.random()*140;document.getElementById('danger-bar').classList.add('active');}
+function endDZ(){S.dangerZone=false;document.getElementById('danger-bar').classList.remove('active');}
+
+// ══════ NEAR MISS ══════
+function triggerNearMiss(){
+  S.nearMisses++;S.curStreak++;
+  if(S.curStreak>S.bestStreak)S.bestStreak=S.curStreak;
+  spawnNMParticles(jet.x+jet.w*0.3,jet.y);
+  nearMissTimer=90;
+  playNearMissSound();
+  const el=document.getElementById('near-miss');el.style.animation='none';el.offsetHeight;el.style.animation='near-miss-anim 1.3s ease-out forwards';
+  document.getElementById('streak-num').textContent=S.curStreak;document.getElementById('streak').classList.add('show');
+  checkSpecialAchs();
+}
+
+// ══════ COLLISION ══════
+function checkCollisions(){
+  const jx=jet.x,jy=jet.y;
+  const hw=jet.w*0.38,hh=jet.h*0.22;
+  if(jy+hh>H-26*scale||jy-hh<2){die();return;}
+  for(const b of buildings){
+    const bx=b.x,bW=b.bW;
+    if(jx+hw>bx&&jx-hw<bx+bW){
+      if(jy-hh<b.topH){die();return;}
+      if(jy+hh>b.gapY+b.gap/2){die();return;}
+    }
+    if(!b.nearMissed&&!b.passed&&b.x<jx&&b.x+bW>jx-hw-5){
+      const td=Math.abs(jy-hh-b.topH),bd=Math.abs(jy+hh-(b.gapY+b.gap/2));
+      if(td<20*scale||bd<20*scale){b.nearMissed=true;triggerNearMiss();}
+    }
+    if(!b.passed&&b.x+bW<jx)b.passed=true;
+  }
+}
+
+// ══════ ACHIEVEMENTS ══════
+function checkAchs(){
+  ACHIEVEMENTS.forEach(a=>{if(unlockedAchs.includes(a.id))return;if(a.dist&&S.dist>=a.dist)unlockAch(a);});
+}
+function checkSpecialAchs(){
+  const nm5=ACHIEVEMENTS.find(a=>a.id==='nm5');if(!unlockedAchs.includes('nm5')&&S.nearMisses>=5)unlockAch(nm5);
+  const dz5=ACHIEVEMENTS.find(a=>a.id==='dz5');if(!unlockedAchs.includes('dz5')&&S.dzCount>=5)unlockAch(dz5);
+}
+function unlockAch(a){
+  unlockedAchs.push(a.id);S.earnedAchs.push(a);localStorage.setItem('nm_achs',JSON.stringify(unlockedAchs));achQueue.push(a);
+  buildJetSelector();
+}
+function processAchQueue(){
+  if(achDisplayTimer>0){ achDisplayTimer--; return; }
+  if(achQueue.length){
+    const a=achQueue.shift();
+    const el=document.getElementById('achievement');
+    document.getElementById('ach-icon').textContent=a.icon;
+    document.getElementById('ach-name').textContent=a.name;
+    document.getElementById('ach-sub').textContent=a.sub||'';
+    // Force reflow to restart animation cleanly every time
+    el.style.animation='none';
+    el.offsetHeight; // reflow
+    el.style.animation='ach-anim 3s ease forwards';
+    achDisplayTimer=185; // ~3s at 60fps, matches animation duration
+  }
+}
+
+// ══════ DEATH ══════
+function die(){
+  if(S.dead)return;
+  S.dead=true;S.running=false;
+  spawnExplosion(jet.x,jet.y);
+  playExplosionSound();
+  canvas.style.animation='crash-shake 0.4s';setTimeout(()=>{canvas.style.animation='';},400);
+  if(S.dist>bestDist){bestDist=Math.round(S.dist);localStorage.setItem('nm_best',bestDist);updateBestUI();buildJetSelector();}
+  checkAchs();setTimeout(showGameOver,900);
+}
+function showGameOver(){
+  document.getElementById('over-dist').textContent=Math.round(S.dist);
+  document.getElementById('over-best').textContent=Math.round(S.dist)>=bestDist?'🏆 NEW RECORD!':'BEST: '+bestDist+' m';
+  document.getElementById('stat-misses').textContent=S.nearMisses;
+  document.getElementById('stat-streak').textContent=S.bestStreak;
+  document.getElementById('stat-dz').textContent=S.dzCount;
+  const ae=document.getElementById('achs-earned');ae.innerHTML='';
+  if(S.earnedAchs.length>0){
+    document.getElementById('achs-section').style.display='flex';
+    S.earnedAchs.forEach(a=>{const d=document.createElement('div');d.className='ach-badge';d.textContent=a.icon+' '+a.name;ae.appendChild(d);});
+  }else document.getElementById('achs-section').style.display='none';
+  document.getElementById('hud').style.display='none';
+  document.getElementById('pause-btn').classList.remove('show');
+  document.getElementById('danger-bar').classList.remove('active');
+  document.getElementById('streak').classList.remove('show');
+  document.getElementById('over-screen').classList.add('show');
+}
+
+// ══════ INPUT ══════
+function flap(){if(!S.running||S.paused||S.dead)return;jet.vy=getDiff().flapForce;}
+canvas.addEventListener('click',flap);
+canvas.addEventListener('touchstart',e=>{e.preventDefault();flap();},{passive:false});
+document.addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();flap();}});
+function togglePause(){if(!S.running||S.dead)return;S.paused=!S.paused;}
+
+// ══════ JET SELECTOR ══════
+function isSkinUnlocked(skin){
+  if(skin.unlockCity){
+    const cu=JSON.parse(localStorage.getItem('nm_cityunlocks')||'[]');
+    return cu.includes(skin.id);
+  }
+  return bestDist>=skin.unlockDist;
+}
+
+function buildJetSelector(){
+  const el=document.getElementById('jet-selector');el.innerHTML='';
+  JET_SKINS.forEach((skin,i)=>{
+    const unlocked=isSkinUnlocked(skin);
+    const div=document.createElement('div');
+    div.className='jet-opt'+(i===selectedSkinIdx?' selected':'')+(unlocked?'':' locked');
+    const lockLabel=skin.unlockCity
+      ?`<span class="skin-name">${skin.name}</span><span class="unlock-dist">✈ ${skin.unlockCity.split(' ')[0]}</span>`
+      :`<span class="lock-icon">🔒</span><span class="skin-name">${skin.name}</span><span class="unlock-dist">${skin.unlockDist>=1000?(skin.unlockDist/1000)+'km':skin.unlockDist+'m'}</span>`;
+    div.innerHTML=unlocked
+      ?`<canvas width="36" height="22" id="jskin${i}"></canvas><span class="skin-name">${skin.name}</span>`
+      :lockLabel;
+    if(unlocked){
+      div.onclick=()=>{selectedSkinIdx=i;localStorage.setItem('nm_skin',i);buildJetSelector();};
+      setTimeout(()=>{
+        const sc=document.getElementById('jskin'+i);
+        if(sc)drawJet3DOn(sc.getContext('2d'),18,11,-0.1,34,20,skin);
+      },0);
+    }
+    el.appendChild(div);
+  });
+}
+
+// ══════ MAIN LOOP ══════
+let lastTime=0;
+function loop(ts){
+  requestAnimationFrame(loop);
+  const dt=Math.min((ts-lastTime)/(1000/60),2.5);lastTime=ts;
+  ctx.clearRect(0,0,W,H);
+  drawBackground();
+  if(!S.running&&!S.dead){drawGround();return;}
+  if(!S.paused&&!S.dead){
+    S.time++;
+    const diff=getDiff();
+    S.speed=diff.speed;
+    jet.vy+=diff.gravity;jet.vy=Math.max(Math.min(jet.vy,16),-16);
+    jet.y+=jet.vy*dt;
+    jet.angle=Math.max(Math.min(jet.vy*0.055,0.58),-0.36);
+    S.dist+=S.speed*dt*0.6;
+    document.getElementById('dist-val').textContent=Math.round(S.dist);
+    if(!S.dangerZone){S.dzCooldown-=dt;if(S.dzCooldown<=0)startDZ();}
+    else{S.dzTimer-=dt;document.getElementById('dz-fill').style.width=(S.dzTimer/S.dzDuration*100)+'%';if(S.dzTimer<=0)endDZ();}
+    buildingTimer-=dt;if(buildingTimer<=0){spawnBuilding();buildingTimer=diff.buildInterval;}
+    buildings.forEach(b=>b.x-=S.speed*dt);
+    buildings=buildings.filter(b=>b.x+b.bW+b.depth+20>0);
+    if(S.time%20===0)checkAchs();
+    checkWaypoints();
+    updateWeather(dt);
+    checkCollisions();
+    updateParticles();
+    if(nearMissTimer>0){nearMissTimer--;if(nearMissTimer===0){S.curStreak=0;document.getElementById('streak').classList.remove('show');}}
+  }
+  buildings.forEach(drawBuilding);
+  if(!S.dead)drawJetGame();
+  drawParticles();
+  drawGround();
+  processAchQueue();
+}
+
+// ══════ SCREEN FLOW ══════
+function startGame(){
+  stopMenuMusic();
+  document.getElementById('start-screen').style.display='none';
+  document.getElementById('hud').style.display='flex';
+  document.getElementById('pause-btn').classList.add('show');
+  initGame();S.running=true;
+  const wb=document.getElementById('weather-badge');
+  wb.textContent=WEATHER_NAMES[S.timeOfDay];wb.style.display='block';
+  setTimeout(()=>{wb.style.display='none';},3500);
+}
+function restartGame(){
+  document.getElementById('over-screen').classList.remove('show');
+  document.getElementById('hud').style.display='flex';
+  document.getElementById('pause-btn').classList.add('show');
+  initGame();S.running=true;
+  const wb=document.getElementById('weather-badge');
+  wb.textContent=WEATHER_NAMES[S.timeOfDay];wb.style.display='block';
+  setTimeout(()=>{wb.style.display='none';},3500);
+}
+function goHome(){
+  document.getElementById('over-screen').classList.remove('show');
+  document.getElementById('start-screen').style.display='flex';
+  buildJetSelector();updateBestUI();
+  startMenuMusic();
+}
+
+// ══════ UTILS ══════
+function lerp(a,b,t){return a+(b-a)*t;}
+function randBetween(a,b){return a+Math.random()*(b-a);}
+
+// ══════════════════════════════════════════════════════════
+// SOUND ENGINE — 100% Web Audio API, zero external files
+// ══════════════════════════════════════════════════════════
+let AC = null; // AudioContext — created on first user gesture
+let menuMusicNodes = null; // holds references so we can stop it
+let menuMusicPlaying = false;
+
+function getAC() {
+  if (!AC) {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  // Resume if suspended (browser autoplay policy)
+  if (AC.state === 'suspended') AC.resume();
+  return AC;
+}
+
+// ── MASTER VOLUME ──
+function makeGain(ac, val) {
+  const g = ac.createGain();
+  g.gain.value = val;
+  g.connect(ac.destination);
+  return g;
+}
+
+// ── FLAP / TAP SOUND ──
+// A soft airy whoosh with a quick pitch sweep — feels like thrust
+function playFlapSound() {
+  try {
+    const ac = getAC();
+    const out = makeGain(ac, 0.28);
+
+    // Noise burst (air whoosh)
+    const bufLen = ac.sampleRate * 0.12;
+    const buf = ac.createBuffer(1, bufLen, ac.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) data[i] = (Math.random() * 2 - 1);
+    const noise = ac.createBufferSource();
+    noise.buffer = buf;
+
+    // Band-pass filter to shape the whoosh
+    const bp = ac.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1200, ac.currentTime);
+    bp.frequency.exponentialRampToValueAtTime(400, ac.currentTime + 0.1);
+    bp.Q.value = 1.5;
+
+    const noiseGain = ac.createGain();
+    noiseGain.gain.setValueAtTime(1, ac.currentTime);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.12);
+
+    noise.connect(bp);
+    bp.connect(noiseGain);
+    noiseGain.connect(out);
+    noise.start();
+    noise.stop(ac.currentTime + 0.13);
+
+    // Short tonal blip — engine spool
+    const osc = ac.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(320, ac.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(520, ac.currentTime + 0.07);
+
+    const oscGain = ac.createGain();
+    oscGain.gain.setValueAtTime(0.35, ac.currentTime);
+    oscGain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.1);
+
+    osc.connect(oscGain);
+    oscGain.connect(out);
+    osc.start();
+    osc.stop(ac.currentTime + 0.11);
+  } catch(e) {}
+}
+
+// ── NEAR MISS SOUND ──
+// Quick rising metallic zing
+function playNearMissSound() {
+  try {
+    const ac = getAC();
+    const out = makeGain(ac, 0.22);
+
+    const osc = ac.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(600, ac.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(1800, ac.currentTime + 0.18);
+
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.4, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.22);
+
+    const bp = ac.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1200;
+    bp.Q.value = 2;
+
+    osc.connect(bp); bp.connect(g); g.connect(out);
+    osc.start(); osc.stop(ac.currentTime + 0.23);
+  } catch(e) {}
+}
+
+// ── EXPLOSION SOUND ──
+// Layered: low thump + mid crunch + high noise burst + rumble tail
+function playExplosionSound() {
+  try {
+    const ac = getAC();
+    const now = ac.currentTime;
+
+    // Layer 1 — deep sub thump
+    const sub = ac.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(80, now);
+    sub.frequency.exponentialRampToValueAtTime(25, now + 0.4);
+    const subG = ac.createGain();
+    subG.gain.setValueAtTime(0.9, now);
+    subG.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+    sub.connect(subG); subG.connect(ac.destination);
+    sub.start(now); sub.stop(now + 0.55);
+
+    // Layer 2 — mid crunch (distorted sine)
+    const mid = ac.createOscillator();
+    mid.type = 'sawtooth';
+    mid.frequency.setValueAtTime(180, now);
+    mid.frequency.exponentialRampToValueAtTime(40, now + 0.3);
+    const midG = ac.createGain();
+    midG.gain.setValueAtTime(0.5, now);
+    midG.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+    const midDist = ac.createWaveShaper();
+    midDist.curve = makeDistCurve(300);
+    mid.connect(midDist); midDist.connect(midG); midG.connect(ac.destination);
+    mid.start(now); mid.stop(now + 0.38);
+
+    // Layer 3 — noise burst (main blast)
+    const bufLen = ac.sampleRate * 0.6;
+    const buf = ac.createBuffer(1, bufLen, ac.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) d[i] = Math.random() * 2 - 1;
+    const noise = ac.createBufferSource();
+    noise.buffer = buf;
+    const noiseLP = ac.createBiquadFilter();
+    noiseLP.type = 'lowpass';
+    noiseLP.frequency.setValueAtTime(3000, now);
+    noiseLP.frequency.exponentialRampToValueAtTime(200, now + 0.5);
+    const noiseG = ac.createGain();
+    noiseG.gain.setValueAtTime(0.7, now);
+    noiseG.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+    noise.connect(noiseLP); noiseLP.connect(noiseG); noiseG.connect(ac.destination);
+    noise.start(now); noise.stop(now + 0.65);
+
+    // Layer 4 — high crackle (debris)
+    const crack = ac.createBufferSource();
+    const cbuf = ac.createBuffer(1, ac.sampleRate * 0.3, ac.sampleRate);
+    const cd = cbuf.getChannelData(0);
+    for (let i = 0; i < cbuf.length; i++) cd[i] = Math.random() > 0.92 ? (Math.random()*2-1) : 0;
+    crack.buffer = cbuf;
+    const crackHP = ac.createBiquadFilter();
+    crackHP.type = 'highpass';
+    crackHP.frequency.value = 2000;
+    const crackG = ac.createGain();
+    crackG.gain.setValueAtTime(0.4, now + 0.05);
+    crackG.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+    crack.connect(crackHP); crackHP.connect(crackG); crackG.connect(ac.destination);
+    crack.start(now + 0.05); crack.stop(now + 0.38);
+
+  } catch(e) {}
+}
+
+function makeDistCurve(amount) {
+  const n = 256, curve = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i * 2) / n - 1;
+    curve[i] = (Math.PI + amount) * x / (Math.PI + amount * Math.abs(x));
+  }
+  return curve;
+}
+
+// ── MENU MUSIC ──
+// Calm ambient tune: slow chord pads + gentle arpeggios + soft sub bass
+// All synthesized — no samples needed
+function startMenuMusic() {
+  if (menuMusicPlaying) return;
+  menuMusicPlaying = true;
+  try {
+    const ac = getAC();
+    menuMusicNodes = [];
+
+    // Chord notes (Hz) — a gentle Am pentatonic progression
+    const chords = [
+      [220.0, 261.6, 329.6, 392.0],   // Am
+      [196.0, 246.9, 293.7, 370.0],   // G
+      [174.6, 220.0, 261.6, 329.6],   // F
+      [196.0, 220.0, 261.6, 311.1],   // Gsus
+    ];
+
+    const masterGain = ac.createGain();
+    masterGain.gain.value = 0.0;
+    masterGain.gain.linearRampToValueAtTime(0.18, ac.currentTime + 2.0);
+    masterGain.connect(ac.destination);
+    menuMusicNodes.push(masterGain);
+
+    // Reverb convolver for lush pad sound
+    const revBuf = ac.createBuffer(2, ac.sampleRate * 2.5, ac.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const rd = revBuf.getChannelData(ch);
+      for (let i = 0; i < rd.length; i++) rd[i] = (Math.random()*2-1) * Math.pow(1 - i/rd.length, 2.5);
+    }
+    const rev = ac.createConvolver();
+    rev.buffer = revBuf;
+    const revGain = ac.createGain();
+    revGain.gain.value = 0.45;
+    rev.connect(revGain);
+    revGain.connect(masterGain);
+
+    // Delay line for shimmer
+    const delay = ac.createDelay(0.8);
+    delay.delayTime.value = 0.375;
+    const delFB = ac.createGain();
+    delFB.gain.value = 0.35;
+    delay.connect(delFB);
+    delFB.connect(delay);
+    const delOut = ac.createGain();
+    delOut.gain.value = 0.22;
+    delay.connect(delOut);
+    delOut.connect(masterGain);
+
+    const chordDur = 3.2; // seconds per chord
+    let chordIdx = 0;
+    const activeOscs = [];
+
+    function playChord(startTime) {
+      const chord = chords[chordIdx % chords.length];
+      chordIdx++;
+
+      chord.forEach((freq, fi) => {
+        // Pad oscillator — 2 detuned sines for width
+        [0, 4, -4].forEach((detune, di) => {
+          const osc = ac.createOscillator();
+          osc.type = di === 0 ? 'sine' : 'triangle';
+          osc.frequency.value = freq;
+          osc.detune.value = detune;
+
+          const g = ac.createGain();
+          // Slow attack, hold, slow release
+          g.gain.setValueAtTime(0, startTime);
+          g.gain.linearRampToValueAtTime(0.08 - fi * 0.01, startTime + 0.8);
+          g.gain.setValueAtTime(0.08 - fi * 0.01, startTime + chordDur - 0.9);
+          g.gain.linearRampToValueAtTime(0, startTime + chordDur + 0.1);
+
+          osc.connect(g);
+          g.connect(masterGain);
+          g.connect(rev);
+          osc.start(startTime);
+          osc.stop(startTime + chordDur + 0.15);
+          activeOscs.push(osc);
+          menuMusicNodes.push(osc);
+        });
+      });
+
+      // Arpeggiated melody note on top
+      const melNote = chord[Math.floor(Math.random() * chord.length)] * 2;
+      const mel = ac.createOscillator();
+      mel.type = 'sine';
+      mel.frequency.value = melNote;
+      const melG = ac.createGain();
+      const melStart = startTime + 0.5 + Math.random() * 1.2;
+      melG.gain.setValueAtTime(0, melStart);
+      melG.gain.linearRampToValueAtTime(0.06, melStart + 0.15);
+      melG.gain.exponentialRampToValueAtTime(0.001, melStart + 1.2);
+      mel.connect(melG);
+      melG.connect(masterGain);
+      melG.connect(delay);
+      melG.connect(rev);
+      mel.start(melStart);
+      mel.stop(melStart + 1.4);
+      menuMusicNodes.push(mel);
+
+      // Soft sub bass pulse
+      const bass = ac.createOscillator();
+      bass.type = 'sine';
+      bass.frequency.value = chord[0] * 0.5;
+      const bassG = ac.createGain();
+      bassG.gain.setValueAtTime(0, startTime);
+      bassG.gain.linearRampToValueAtTime(0.14, startTime + 0.3);
+      bassG.gain.exponentialRampToValueAtTime(0.001, startTime + chordDur * 0.7);
+      bass.connect(bassG);
+      bassG.connect(masterGain);
+      bass.start(startTime);
+      bass.stop(startTime + chordDur * 0.75);
+      menuMusicNodes.push(bass);
+    }
+
+    // Schedule first 12 chords (covers ~38 seconds, enough for any menu session)
+    // The scheduling uses look-ahead so it loops seamlessly
+    let t = ac.currentTime + 0.1;
+    for (let i = 0; i < 32; i++) {
+      playChord(t);
+      t += chordDur;
+    }
+
+  } catch(e) { menuMusicPlaying = false; }
+}
+
+function stopMenuMusic() {
+  if (!menuMusicPlaying) return;
+  menuMusicPlaying = false;
+  try {
+    if (menuMusicNodes && menuMusicNodes.length) {
+      const ac = getAC();
+      // Fade out master gain gracefully
+      menuMusicNodes.forEach(n => {
+        try {
+          if (n.gain) {
+            n.gain.cancelScheduledValues(ac.currentTime);
+            n.gain.setValueAtTime(n.gain.value, ac.currentTime);
+            n.gain.linearRampToValueAtTime(0, ac.currentTime + 0.6);
+          }
+          if (n.stop) {
+            try { n.stop(ac.currentTime + 0.65); } catch(e) {}
+          }
+        } catch(e) {}
+      });
+      menuMusicNodes = [];
+    }
+  } catch(e) {}
+}
+
+// ══════ BOOT ══════
+buildJetSelector();
+updateBestUI();
+drawPreview();
+requestAnimationFrame(loop);
+
+// Menu music starts on the very first user gesture (browser autoplay policy)
+function tryStartMenuMusic() {
+  startMenuMusic();
+  document.removeEventListener('touchstart', tryStartMenuMusic);
+  document.removeEventListener('click', tryStartMenuMusic);
+  document.removeEventListener('keydown', tryStartMenuMusic);
+}
+document.addEventListener('touchstart', tryStartMenuMusic, { once:true, passive:true });
+document.addEventListener('click', tryStartMenuMusic, { once:true });
+document.addEventListener('keydown', tryStartMenuMusic, { once:true });
+</script>
+</body>
+</html>
